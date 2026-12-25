@@ -4,9 +4,8 @@
 
 Turns the Dynamic Island on your Mac back into a classic notch.
 
-- Switch the notch on and off, with an animation that spreads out from the island
+- Switch the notch on and off.
 - Adjust height, width and rounding, or set each corner individually
-- The notch reacts to the pointer, and the pointer passes underneath it
 - Accent colors, and five languages: English, German, French, Italian, Spanish
 
 ## Requirements
