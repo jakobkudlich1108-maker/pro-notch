@@ -1,0 +1,45 @@
+<p align="center"><img src="Icon/AppIcon.png" width="160" alt="Pro Notch icon"></p>
+
+# Pro Notch
+
+Turns the Dynamic Island on your Mac back into a classic notch.
+
+- Switch the notch on and off, with an animation that spreads out from the island
+- Adjust height, width and rounding, or set each corner individually
+- The notch reacts to the pointer, and the pointer passes underneath it
+- Accent colors, and five languages: English, German, French, Italian, Spanish
+
+## Requirements
+
+- A Mac with Dynamic Island
+- macOS 14 or later (developed and tested on macOS 27.3)
+
+## Install
+
+1. Download the `.dmg` file from **Releases** and open it.
+2. Drag **Pro Notch** into **Applications** and open it from there.
+3. This version is not notarized by Apple, so macOS blocks it the first time. If you trust this app, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+## Good to know
+
+- Music and other Live Activities are drawn by macOS and can still show up around the notch. The app explains how to turn them off.
+- Hiding the pointer under the notch uses an unofficial macOS interface. A macOS update could stop that effect from working.
+- The app does not connect to the internet and does not collect any data.
+
+## Build it yourself
+
+You only need Apple's Command Line Tools:
+
+```bash
+./build.sh
+```
+
+---
+
+## Deutsch
+
+Pro Notch macht aus der Dynamic Island deines Macs wieder eine klassische Notch.
+
+**Installieren:** Lade die `.dmg`-Datei unter **Releases** herunter, öffne sie und ziehe **Pro Notch** in **Programme**. Diese Version ist nicht von Apple notarisiert, deshalb blockiert macOS sie beim ersten Öffnen. Wenn du der App vertraust, klicke unter **Systemeinstellungen → Datenschutz & Sicherheit** auf **Dennoch öffnen**.
+
+Pro Notch is not affiliated with Apple Inc.
