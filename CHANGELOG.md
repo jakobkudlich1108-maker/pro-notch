@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3
+
+### New
+- **Keyboard shortcuts:** show or hide the notch from anywhere with ⌃⌥⌘N. The new "Shortcuts" tab in the settings lets you change or remove it, and set one for opening Pro Notch
+
+### Changed
+- The help for music in the island moved from the main window to Settings → General
+- Pro Notch now has a permanent signature, so macOS should keep the Accessibility permission after future updates. When updating to 1.3, remove the old entry under Accessibility and add Pro Notch once more
+
 ## 1.2
 
 ### New
