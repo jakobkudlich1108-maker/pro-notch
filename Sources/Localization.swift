@@ -52,13 +52,15 @@ final class Localization: ObservableObject {
 }
 
 struct Strings {
-    let animationDuration, height, width, rounding, individual, matchMenuBar: String
+    let animationDuration, height, width, rounding, individual, matchMenuBar, maxWidth: String
+    let accessHint, allowAccess: String
     let noCutout: String
     let adjustCorners, topLeft, topRight, bottomLeft, bottomRight: String
     let helpTitle, helpIntro, helpStep1, helpStep2, helpStep3, openSettings: String
     let settings, language, restartHint: String
     let languagesTab, personalizationTab, accentColor: String
     let generalTab, openAtLogin, loginNeedsApproval, loginFailed: String
+    let askLoginTitle, askLoginText, askLoginYes, askLoginNo: String
     let menuBarIcon, menuBarIconHint, openApp, quit: String
     let animations, pointerAnimation, strength: String
     let reset, resetQuestion, resetDetails, cancel: String
@@ -68,7 +70,10 @@ struct Strings {
     static let english = Strings(
         animationDuration: "Animation duration", height: "Height", width: "Width",
         rounding: "Rounding", individual: "individual",
-        matchMenuBar: "Match menu bar height (beta)",
+        matchMenuBar: "Match the menu bar (beta)",
+        maxWidth: "Maximum width",
+        accessHint: "To avoid covering menus and icons, Pro Notch needs the “Accessibility” permission. It only reads their positions.",
+        allowAccess: "Allow…",
         noCutout: "No display with a Dynamic Island found.",
         adjustCorners: "Adjust corners individually",
         topLeft: "Top left", topRight: "Top right", bottomLeft: "Bottom left", bottomRight: "Bottom right",
@@ -85,6 +90,10 @@ struct Strings {
         openAtLogin: "Open at login",
         loginNeedsApproval: "macOS still needs your permission. Turn on Pro Notch under “Login Items”.",
         loginFailed: "That didn’t work. Move Pro Notch to Applications and try again, or add it yourself under “Login Items”.",
+        askLoginTitle: "Open Pro Notch at login?",
+        askLoginText: "The notch is then back after every restart. You can change this in the settings at any time.",
+        askLoginYes: "Open at login",
+        askLoginNo: "Not now",
         menuBarIcon: "Menu bar icon instead of Dock icon",
         menuBarIconHint: "If the notch covers the icon, make the notch narrower or open Pro Notch from Applications.",
         openApp: "Open Pro Notch",
@@ -102,6 +111,9 @@ struct Strings {
         animationDuration: "Animationsdauer", height: "Höhe", width: "Breite",
         rounding: "Rundung", individual: "einzeln",
         matchMenuBar: "An Menüleiste anpassen (Beta)",
+        maxWidth: "Maximale Breite",
+        accessHint: "Damit die Notch keine Menüs und Symbole verdeckt, braucht Pro Notch die Freigabe „Bedienungshilfen“. Gelesen werden nur deren Positionen.",
+        allowAccess: "Freigeben …",
         noCutout: "Kein Display mit Dynamic Island gefunden.",
         adjustCorners: "Ecken einzeln anpassen",
         topLeft: "Oben links", topRight: "Oben rechts", bottomLeft: "Unten links", bottomRight: "Unten rechts",
@@ -118,6 +130,10 @@ struct Strings {
         openAtLogin: "Beim Anmelden öffnen",
         loginNeedsApproval: "macOS braucht noch deine Erlaubnis. Schalte Pro Notch unter „Anmeldeobjekte“ ein.",
         loginFailed: "Das hat nicht geklappt. Bewege Pro Notch in den Ordner „Programme“ und versuche es noch mal, oder füge es unter „Anmeldeobjekte“ selbst hinzu.",
+        askLoginTitle: "Pro Notch beim Anmelden öffnen?",
+        askLoginText: "Dann ist die Notch nach jedem Neustart wieder da. Du kannst das jederzeit in den Einstellungen ändern.",
+        askLoginYes: "Beim Anmelden öffnen",
+        askLoginNo: "Nicht jetzt",
         menuBarIcon: "Symbol in der Menüleiste statt im Dock",
         menuBarIconHint: "Verdeckt die Notch das Symbol, mach sie schmaler oder öffne Pro Notch über „Programme“.",
         openApp: "Pro Notch öffnen",
@@ -135,6 +151,9 @@ struct Strings {
         animationDuration: "Durée d’animation", height: "Hauteur", width: "Largeur",
         rounding: "Arrondi", individual: "individuel",
         matchMenuBar: "Adapter à la barre des menus (bêta)",
+        maxWidth: "Largeur maximale",
+        accessHint: "Pour ne pas couvrir les menus et les icônes, Pro Notch a besoin de l’autorisation « Accessibilité ». Seules leurs positions sont lues.",
+        allowAccess: "Autoriser…",
         noCutout: "Aucun écran avec Dynamic Island trouvé.",
         adjustCorners: "Régler chaque coin",
         topLeft: "En haut à gauche", topRight: "En haut à droite",
@@ -152,6 +171,10 @@ struct Strings {
         openAtLogin: "Ouvrir à la connexion",
         loginNeedsApproval: "macOS a encore besoin de votre autorisation. Activez Pro Notch dans « Ouverture ».",
         loginFailed: "Cela n’a pas fonctionné. Placez Pro Notch dans Applications et réessayez, ou ajoutez-la vous-même dans « Ouverture ».",
+        askLoginTitle: "Ouvrir Pro Notch à la connexion ?",
+        askLoginText: "L’encoche sera ainsi de retour après chaque redémarrage. Vous pouvez changer cela à tout moment dans les réglages.",
+        askLoginYes: "Ouvrir à la connexion",
+        askLoginNo: "Pas maintenant",
         menuBarIcon: "Icône dans la barre des menus, pas dans le Dock",
         menuBarIconHint: "Si l’encoche cache l’icône, réduisez sa largeur ou ouvrez Pro Notch depuis Applications.",
         openApp: "Ouvrir Pro Notch",
@@ -169,6 +192,9 @@ struct Strings {
         animationDuration: "Durata animazione", height: "Altezza", width: "Larghezza",
         rounding: "Arrotondamento", individual: "singoli",
         matchMenuBar: "Adatta alla barra dei menu (beta)",
+        maxWidth: "Larghezza massima",
+        accessHint: "Per non coprire menu e icone, Pro Notch ha bisogno del permesso “Accessibilità”. Legge solo le loro posizioni.",
+        allowAccess: "Consenti…",
         noCutout: "Nessuno schermo con Dynamic Island trovato.",
         adjustCorners: "Regola ogni angolo",
         topLeft: "In alto a sinistra", topRight: "In alto a destra",
@@ -186,6 +212,10 @@ struct Strings {
         openAtLogin: "Apri al login",
         loginNeedsApproval: "macOS ha ancora bisogno del tuo permesso. Attiva Pro Notch in “Elementi login”.",
         loginFailed: "Non ha funzionato. Sposta Pro Notch in Applicazioni e riprova, oppure aggiungila tu in “Elementi login”.",
+        askLoginTitle: "Aprire Pro Notch al login?",
+        askLoginText: "Così il notch torna dopo ogni riavvio. Puoi cambiarlo in qualsiasi momento nelle impostazioni.",
+        askLoginYes: "Apri al login",
+        askLoginNo: "Non ora",
         menuBarIcon: "Icona nella barra dei menu invece che nel Dock",
         menuBarIconHint: "Se il notch copre l’icona, rendilo più stretto o apri Pro Notch da Applicazioni.",
         openApp: "Apri Pro Notch",
@@ -203,6 +233,9 @@ struct Strings {
         animationDuration: "Duración de animación", height: "Altura", width: "Anchura",
         rounding: "Redondeo", individual: "individual",
         matchMenuBar: "Ajustar a la barra de menús (beta)",
+        maxWidth: "Anchura máxima",
+        accessHint: "Para no tapar menús ni iconos, Pro Notch necesita el permiso «Accesibilidad». Solo lee sus posiciones.",
+        allowAccess: "Permitir…",
         noCutout: "No se ha encontrado ninguna pantalla con Dynamic Island.",
         adjustCorners: "Ajustar cada esquina",
         topLeft: "Arriba a la izquierda", topRight: "Arriba a la derecha",
@@ -220,6 +253,10 @@ struct Strings {
         openAtLogin: "Abrir al iniciar sesión",
         loginNeedsApproval: "macOS aún necesita tu permiso. Activa Pro Notch en «Ítems de inicio».",
         loginFailed: "No ha funcionado. Mueve Pro Notch a Aplicaciones e inténtalo de nuevo, o añádela tú en «Ítems de inicio».",
+        askLoginTitle: "¿Abrir Pro Notch al iniciar sesión?",
+        askLoginText: "Así el notch vuelve después de cada reinicio. Puedes cambiarlo en cualquier momento en los ajustes.",
+        askLoginYes: "Abrir al iniciar sesión",
+        askLoginNo: "Ahora no",
         menuBarIcon: "Icono en la barra de menús en vez del Dock",
         menuBarIconHint: "Si el notch tapa el icono, hazlo más estrecho o abre Pro Notch desde Aplicaciones.",
         openApp: "Abrir Pro Notch",
@@ -237,7 +274,10 @@ struct Strings {
     static let russian = Strings(
         animationDuration: "Длительность", height: "Высота", width: "Ширина",
         rounding: "Скругление", individual: "отдельно",
-        matchMenuBar: "По высоте строки меню (бета)",
+        matchMenuBar: "Подстроить под строку меню (бета)",
+        maxWidth: "Максимальная ширина",
+        accessHint: "Чтобы не закрывать меню и значки, Pro Notch нужно разрешение «Универсальный доступ». Считывается только их расположение.",
+        allowAccess: "Разрешить…",
         noCutout: "Дисплей с Dynamic Island не найден.",
         adjustCorners: "Настроить каждый угол",
         topLeft: "Вверху слева", topRight: "Вверху справа", bottomLeft: "Внизу слева", bottomRight: "Внизу справа",
@@ -254,6 +294,10 @@ struct Strings {
         openAtLogin: "Открывать при входе",
         loginNeedsApproval: "macOS ещё нужно ваше разрешение. Включите Pro Notch в разделе «Объекты входа».",
         loginFailed: "Не получилось. Переместите Pro Notch в папку «Программы» и попробуйте ещё раз или добавьте его сами в разделе «Объекты входа».",
+        askLoginTitle: "Открывать Pro Notch при входе?",
+        askLoginText: "Тогда чёлка будет появляться после каждой перезагрузки. Это можно изменить в настройках в любое время.",
+        askLoginYes: "Открывать при входе",
+        askLoginNo: "Не сейчас",
         menuBarIcon: "Значок в строке меню вместо Dock",
         menuBarIconHint: "Если чёлка закрывает значок, сделайте её уже или откройте Pro Notch из папки «Программы».",
         openApp: "Открыть Pro Notch",

@@ -6,9 +6,10 @@ import SwiftUI
 final class SystemPresence: ObservableObject {
     static let shared = SystemPresence()
     private static let menuBarKey = "showsMenuBarIcon"
+    private static let askedLoginKey = "askedOpenAtLogin"
 
-    /// An: Symbol in der Menüleiste, dafür keines im Dock.
-    @Published var showsMenuBarIcon = UserDefaults.standard.bool(forKey: SystemPresence.menuBarKey) {
+    /// An (Standard seit 1.2): Symbol in der Menüleiste, dafür keines im Dock.
+    @Published var showsMenuBarIcon: Bool {
         didSet {
             guard showsMenuBarIcon != oldValue else { return }
             UserDefaults.standard.set(showsMenuBarIcon, forKey: Self.menuBarKey)
@@ -20,6 +21,46 @@ final class SystemPresence: ObservableObject {
     }
 
     var onMenuBarIconChange: ((Bool) -> Void)?
+
+    private init() {
+        let defaults = UserDefaults.standard
+        // Wer schon eine ältere Version benutzt hat, behält sein Dock-Symbol und wird nicht gefragt.
+        let isUpdate = ["notchEnabled", "extraWidth", "NSWindow Frame main"].contains { defaults.object(forKey: $0) != nil }
+        if defaults.object(forKey: Self.askedLoginKey) == nil { defaults.set(isUpdate, forKey: Self.askedLoginKey) }
+        if defaults.object(forKey: Self.menuBarKey) == nil { defaults.set(!isUpdate, forKey: Self.menuBarKey) }
+        showsMenuBarIcon = defaults.bool(forKey: Self.menuBarKey)
+    }
+
+    /// Fragt beim ersten Start einmal, ob sich die App beim Anmelden öffnen soll.
+    func askToOpenAtLoginIfNeeded(on window: NSWindow?) {
+        // Direkt aus dem DMG geöffnet, würde der Eintrag ins Leere zeigen. Dann erst nach dem Installieren fragen.
+        let path = Bundle.main.bundlePath
+        guard let window, !UserDefaults.standard.bool(forKey: Self.askedLoginKey),
+              !path.hasPrefix("/Volumes/"), !path.contains("/AppTranslocation/") else { return }
+        let strings = Localization.shared.strings
+        let alert = NSAlert()
+        alert.messageText = strings.askLoginTitle
+        alert.informativeText = strings.askLoginText
+        alert.addButton(withTitle: strings.askLoginYes)
+        alert.addButton(withTitle: strings.askLoginNo)
+        NSApp.activate()
+        alert.beginSheetModal(for: window) { [self] answer in
+            UserDefaults.standard.set(true, forKey: Self.askedLoginKey)
+            guard answer == .alertFirstButtonReturn else { return }
+            opensAtLogin = true
+            guard loginFailed || loginStatus == .requiresApproval else { return }
+            let problem = NSAlert()
+            problem.messageText = loginFailed ? strings.loginFailed : strings.loginNeedsApproval
+            problem.addButton(withTitle: strings.openSettings)
+            problem.addButton(withTitle: strings.cancel)
+            // Erst wenn die erste Frage ganz verschwunden ist.
+            DispatchQueue.main.async {
+                problem.beginSheetModal(for: window) {
+                    if $0 == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
+        }
+    }
 
     /// Gespeichert ist das bei macOS, nicht in der App.
     @Published private(set) var loginStatus = SMAppService.mainApp.status

@@ -9,6 +9,7 @@ final class NotchController: ObservableObject {
     private static let matchesMenuBarKey = "matchesMenuBar"
     private static let reactsToPointerKey = "reactsToPointer"
     private static let pointerStrengthKey = "pointerStrength"
+    private static let maxExtraWidthKey = "maxExtraWidth"
     private static let durationKey = "animationDuration"
     private static let cornerRadiusKey = "cornerRadius"
     private static let usesIndividualCornersKey = "usesIndividualCorners"
@@ -22,6 +23,7 @@ final class NotchController: ObservableObject {
     @Published var isOn = UserDefaults.standard.bool(forKey: NotchController.key) {
         didSet {
             UserDefaults.standard.set(isOn, forKey: Self.key)
+            updateMeasuring()
             if isOn != oldValue { update(animated: true) }
         }
     }
@@ -41,13 +43,22 @@ final class NotchController: ObservableObject {
             update()
         }
     }
-    /// Ist das an, ist die Notch so hoch wie die Menüleiste und `extraHeight` ruht.
+    /// Ist das an, richten sich Höhe und Breite nach der Menüleiste; `extraHeight` und `extraWidth` ruhen.
     @Published var matchesMenuBar = UserDefaults.standard.bool(forKey: NotchController.matchesMenuBarKey) {
         didSet {
             UserDefaults.standard.set(matchesMenuBar, forKey: Self.matchesMenuBarKey)
+            updateMeasuring()
             update()
         }
     }
+    /// Obergrenze für die automatische Breite, wie `extraWidth` gegenüber der Aussparung.
+    @Published var maxExtraWidth = UserDefaults.standard.object(forKey: NotchController.maxExtraWidthKey) as? Double ?? 121 {
+        didSet {
+            UserDefaults.standard.set(maxExtraWidth, forKey: Self.maxExtraWidthKey)
+            update()
+        }
+    }
+    let menuBarSpace = MenuBarSpace()
     /// Um so viel ist die Menüleiste höher als die Aussparung.
     @Published private(set) var menuBarExtraHeight: Double = 0
     /// Rundung der unteren Ecken in Punkten; die oberen Rundungen wachsen mit.
@@ -79,7 +90,7 @@ final class NotchController: ObservableObject {
     }
     /// Dauer der Animation in Sekunden.
     static let durationRange: ClosedRange<Double> = 0.1...10
-    @Published var duration = UserDefaults.standard.object(forKey: NotchController.durationKey) as? Double ?? 0.8 {
+    @Published var duration = UserDefaults.standard.object(forKey: NotchController.durationKey) as? Double ?? 0.2 {
         didSet { UserDefaults.standard.set(duration, forKey: Self.durationKey) }
     }
     /// Ob die Notch dem Zeiger entgegenkommt und ihm beim Verlassen folgt.
@@ -115,25 +126,40 @@ final class NotchController: ObservableObject {
             object: nil, queue: .main) { [weak self] _ in self?.update() }
         cursorCover.onMouseMove = { [weak self] in self?.pullNotch(toward: $0) }
         cursorCover.start()
+        menuBarSpace.onChange = { [weak self] in self?.update(resizing: true) }
+        updateMeasuring()
         update()
+    }
+
+    private func updateMeasuring() {
+        menuBarSpace.isRunning = isOn && matchesMenuBar
+    }
+
+    /// Breite über die Aussparung hinaus. Die Pille bleibt immer verdeckt, auch wenn es eng wird.
+    private func currentExtraWidth(cutout: CGFloat) -> Double {
+        guard matchesMenuBar else { return extraWidth }
+        // Ohne Messung lieber die eigene Breite als Symbole verdecken.
+        guard let available = menuBarSpace.availableWidth else { return min(extraWidth, maxExtraWidth) }
+        return max(min(maxExtraWidth, available - cutout), Self.extraWidthRange.lowerBound)
     }
 
     /// Form, Dauer und Mausanimation wie nach der Installation. An/aus, Sprache und Farbe bleiben.
     func resetToDefaults() {
         matchesMenuBar = false
+        maxExtraWidth = 121
         extraWidth = 8
         extraHeight = 0
         cornerRadius = 10
         individualCorners = CornerRadii(uniform: 10)
         usesIndividualCorners = false
-        duration = 0.8
+        duration = 0.2
         reactsToPointer = true
         pointerStrength = 100
         // Damit die einzelnen Ecken beim nächsten Mal wieder mit der aktuellen Form anfangen.
         UserDefaults.standard.removeObject(forKey: Self.individualCornersKey)
     }
 
-    private func update(animated: Bool = false) {
+    private func update(animated: Bool = false, resizing: Bool = false) {
         let screen = NSScreen.screens.first { Self.cutout(on: $0) != nil }
         let cutout = screen.flatMap(Self.cutout)
         if cutoutSize != cutout?.size { cutoutSize = cutout?.size }
@@ -147,8 +173,15 @@ final class NotchController: ObservableObject {
         if self.menuBarExtraHeight != menuBarExtraHeight { self.menuBarExtraHeight = menuBarExtraHeight }
         model.cutoutSize = cutout.size
         model.corners = usesIndividualCorners ? individualCorners : CornerRadii(uniform: cornerRadius)
-        model.notchSize = CGSize(width: cutout.width + extraWidth,
-                                 height: cutout.height + (matchesMenuBar ? menuBarExtraHeight : extraHeight))
+        let notchSize = CGSize(width: cutout.width + currentExtraWidth(cutout: cutout.width),
+                               height: cutout.height + (matchesMenuBar ? menuBarExtraHeight : extraHeight))
+        if resizing {
+            guard notchSize != model.notchSize else { return }
+            let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { model.notchSize = notchSize }
+        } else {
+            model.notchSize = notchSize
+        }
         placeNotch(isOn ? NSRect(x: cutout.midX - model.notchSize.width / 2,
                                  y: cutout.maxY - model.notchSize.height,
                                  width: model.notchSize.width,
@@ -160,6 +193,8 @@ final class NotchController: ObservableObject {
             self.panel = panel
             panel.setFrame(panelFrame(for: cutout), display: true)
             panel.orderFrontRegardless()
+            // Nur die Größe hat sich geändert; eine laufende Einschalt-Animation nicht abbrechen.
+            if resizing { return }
             guard animated else {
                 model.progress = 1
                 return
@@ -310,7 +345,9 @@ final class NotchController: ObservableObject {
     /// äußeren Rundungen und das Mitziehen.
     private func panelFrame(for cutout: NSRect) -> NSRect {
         let margin: CGFloat = 40
-        let width = model.notchSize.width + 2 * margin
+        // Bei automatischer Breite gleich genug Platz, damit das Fenster beim Anpassen nicht mitspringt.
+        let widest = matchesMenuBar ? max(cutout.width + Self.extraWidthRange.upperBound, model.notchSize.width) : model.notchSize.width
+        let width = widest + 2 * margin
         let height = max(model.notchSize.height, cutout.height) + margin
         return NSRect(x: cutout.midX - width / 2, y: cutout.maxY - height,
                       width: width, height: height)
@@ -397,11 +434,12 @@ struct NotchShape: Shape {
     var corners: CornerRadii
     var pull: CGSize
 
-    var animatableData: AnimatablePair<CGFloat, CGSize.AnimatableData> {
-        get { AnimatablePair(progress, pull.animatableData) }
+    var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGSize.AnimatableData, CGSize.AnimatableData>> {
+        get { AnimatablePair(progress, AnimatablePair(pull.animatableData, notchSize.animatableData)) }
         set {
             progress = newValue.first
-            pull.animatableData = newValue.second
+            pull.animatableData = newValue.second.first
+            notchSize.animatableData = newValue.second.second
         }
     }
 

@@ -31,6 +31,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Beim Anmelden soll nur die Notch erscheinen, nicht das Fenster.
         if Self.wasLaunchedAtLogin {
             DispatchQueue.main.async { Self.mainWindow?.close() }
+        } else {
+            askAboutLogin(attempts: 20)
+        }
+    }
+
+    /// Wartet, bis das Fenster steht; auf langsamen Macs kann das etwas dauern.
+    private func askAboutLogin(attempts: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            if let window = Self.mainWindow, window.isVisible {
+                SystemPresence.shared.askToOpenAtLoginIfNeeded(on: window)
+            } else if attempts > 1 {
+                self?.askAboutLogin(attempts: attempts - 1)
+            }
         }
     }
 
@@ -73,20 +86,7 @@ struct ContentView: View {
             }
             .disabled(!controller.hasCutout)
             if let cutout = controller.cutoutSize {
-                VStack(alignment: .leading, spacing: 6) {
-                    SizeSlider(title: strings.height, base: cutout.height,
-                               extra: controller.matchesMenuBar ? .constant(controller.menuBarExtraHeight)
-                                                                : $controller.extraHeight,
-                               range: NotchController.extraHeightRange)
-                        .disabled(controller.matchesMenuBar)
-                    Toggle(strings.matchMenuBar, isOn: $controller.matchesMenuBar)
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                        .font(.callout)
-                }
-                .disabled(!controller.isOn)
-                SizeSlider(title: strings.width, base: cutout.width,
-                           extra: $controller.extraWidth, range: NotchController.extraWidthRange)
+                SizeControls(controller: controller, space: controller.menuBarSpace, cutout: cutout)
                     .disabled(!controller.isOn)
                 CornerRow(controller: controller)
                     .disabled(!controller.isOn)
@@ -108,6 +108,46 @@ struct ContentView: View {
         .padding(32)
         .frame(width: 400)
         .accentTheme()
+    }
+}
+
+/// Größe: entweder automatisch nach der Menüleiste oder von Hand.
+struct SizeControls: View {
+    @ObservedObject var controller: NotchController
+    @ObservedObject var space: MenuBarSpace
+    @ObservedObject private var localization = Localization.shared
+    let cutout: CGSize
+
+    var body: some View {
+        let strings = localization.strings
+        HStack {
+            Text(strings.matchMenuBar)
+            Spacer()
+            Toggle(strings.matchMenuBar, isOn: $controller.matchesMenuBar)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+        if controller.matchesMenuBar {
+            SizeSlider(title: strings.maxWidth, base: cutout.width,
+                       extra: $controller.maxExtraWidth, range: NotchController.extraWidthRange)
+                .disabled(!space.isTrusted)
+            if !space.isTrusted && controller.isOn {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(strings.accessHint)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(strings.allowAccess) { space.requestAccess() }
+                        .neutralTint()
+                }
+            }
+        } else {
+            SizeSlider(title: strings.height, base: cutout.height,
+                       extra: $controller.extraHeight, range: NotchController.extraHeightRange)
+            SizeSlider(title: strings.width, base: cutout.width,
+                       extra: $controller.extraWidth, range: NotchController.extraWidthRange)
+        }
     }
 }
 
