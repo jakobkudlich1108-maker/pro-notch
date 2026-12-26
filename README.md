@@ -6,7 +6,9 @@ Turns the Dynamic Island on your Mac back into a classic notch.
 
 - Switch the notch on and off.
 - Adjust height, width and rounding, or set each corner individually
-- Accent colors, and five languages: English, German, French, Italian, Spanish
+- Match the height of the menu bar automatically (beta)
+- Open at login, and choose between a Dock icon and a menu bar icon
+- Accent colors, and six languages: English, German, French, Italian, Spanish, Russian
 
 ## Requirements
 
