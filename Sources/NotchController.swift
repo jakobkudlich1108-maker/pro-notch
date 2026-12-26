@@ -6,6 +6,9 @@ final class NotchController: ObservableObject {
     private static let key = "notchEnabled"
     private static let extraWidthKey = "extraWidth"
     private static let extraHeightKey = "extraHeight"
+    private static let matchesMenuBarKey = "matchesMenuBar"
+    private static let reactsToPointerKey = "reactsToPointer"
+    private static let pointerStrengthKey = "pointerStrength"
     private static let durationKey = "animationDuration"
     private static let cornerRadiusKey = "cornerRadius"
     private static let usesIndividualCornersKey = "usesIndividualCorners"
@@ -38,6 +41,15 @@ final class NotchController: ObservableObject {
             update()
         }
     }
+    /// Ist das an, ist die Notch so hoch wie die Menüleiste und `extraHeight` ruht.
+    @Published var matchesMenuBar = UserDefaults.standard.bool(forKey: NotchController.matchesMenuBarKey) {
+        didSet {
+            UserDefaults.standard.set(matchesMenuBar, forKey: Self.matchesMenuBarKey)
+            update()
+        }
+    }
+    /// Um so viel ist die Menüleiste höher als die Aussparung.
+    @Published private(set) var menuBarExtraHeight: Double = 0
     /// Rundung der unteren Ecken in Punkten; die oberen Rundungen wachsen mit.
     static let cornerRadiusRange: ClosedRange<Double> = 0...20
     @Published var cornerRadius = UserDefaults.standard.object(forKey: NotchController.cornerRadiusKey) as? Double ?? 10 {
@@ -70,6 +82,18 @@ final class NotchController: ObservableObject {
     @Published var duration = UserDefaults.standard.object(forKey: NotchController.durationKey) as? Double ?? 0.8 {
         didSet { UserDefaults.standard.set(duration, forKey: Self.durationKey) }
     }
+    /// Ob die Notch dem Zeiger entgegenkommt und ihm beim Verlassen folgt.
+    @Published var reactsToPointer = UserDefaults.standard.object(forKey: NotchController.reactsToPointerKey) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(reactsToPointer, forKey: Self.reactsToPointerKey)
+            if !reactsToPointer { placeNotch(notchRect) }
+        }
+    }
+    /// Stärke dieser Bewegung in Prozent.
+    static let pointerStrengthRange: ClosedRange<Double> = 10...200
+    @Published var pointerStrength = UserDefaults.standard.object(forKey: NotchController.pointerStrengthKey) as? Double ?? 100 {
+        didSet { UserDefaults.standard.set(pointerStrength, forKey: Self.pointerStrengthKey) }
+    }
     /// Größe der Aussparung; nil, wenn kein Display eine hat.
     @Published private(set) var cutoutSize: CGSize? = .zero
     var hasCutout: Bool { cutoutSize != nil }
@@ -94,18 +118,37 @@ final class NotchController: ObservableObject {
         update()
     }
 
+    /// Form, Dauer und Mausanimation wie nach der Installation. An/aus, Sprache und Farbe bleiben.
+    func resetToDefaults() {
+        matchesMenuBar = false
+        extraWidth = 8
+        extraHeight = 0
+        cornerRadius = 10
+        individualCorners = CornerRadii(uniform: 10)
+        usesIndividualCorners = false
+        duration = 0.8
+        reactsToPointer = true
+        pointerStrength = 100
+        // Damit die einzelnen Ecken beim nächsten Mal wieder mit der aktuellen Form anfangen.
+        UserDefaults.standard.removeObject(forKey: Self.individualCornersKey)
+    }
+
     private func update(animated: Bool = false) {
-        let cutout = NSScreen.screens.lazy.compactMap(Self.cutout).first
+        let screen = NSScreen.screens.first { Self.cutout(on: $0) != nil }
+        let cutout = screen.flatMap(Self.cutout)
         if cutoutSize != cutout?.size { cutoutSize = cutout?.size }
-        guard let cutout else {
+        guard let screen, let cutout else {
             model.progress = 0
             panel?.orderOut(nil)
             placeNotch(nil)
             return
         }
+        let menuBarExtraHeight = Self.menuBarHeight(on: screen) - cutout.height
+        if self.menuBarExtraHeight != menuBarExtraHeight { self.menuBarExtraHeight = menuBarExtraHeight }
         model.cutoutSize = cutout.size
         model.corners = usesIndividualCorners ? individualCorners : CornerRadii(uniform: cornerRadius)
-        model.notchSize = CGSize(width: cutout.width + extraWidth, height: cutout.height + extraHeight)
+        model.notchSize = CGSize(width: cutout.width + extraWidth,
+                                 height: cutout.height + (matchesMenuBar ? menuBarExtraHeight : extraHeight))
         placeNotch(isOn ? NSRect(x: cutout.midX - model.notchSize.width / 2,
                                  y: cutout.maxY - model.notchSize.height,
                                  width: model.notchSize.width,
@@ -161,7 +204,7 @@ final class NotchController: ObservableObject {
     }
 
     private func pullNotch(toward mouse: NSPoint) {
-        guard let rect = notchRect, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard reactsToPointer, let rect = notchRect, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         lastMouse = mouse
         let (dx, dy, distance) = Self.offset(of: mouse, from: rect)
 
@@ -174,13 +217,13 @@ final class NotchController: ObservableObject {
         guard isHoldingNotch else {
             // Ein laufendes Zurückfedern nicht unterbrechen.
             guard releaseWork == nil else { return }
-            let target = Self.attraction(toward: mouse, from: rect)
+            let target = attraction(toward: mouse, from: rect)
             if model.pull != target { setPull(target, animation: .spring(duration: 0.25, bounce: 0.2)) }
             return
         }
 
         // Wie ein Gummiband: je weiter weg, desto weniger gibt die Notch noch nach.
-        let stretch = 1 - exp(-distance / 18)
+        let stretch = (1 - exp(-distance / 18)) * pointerStrength / 100
         let pull = CGSize(width: dx / distance * stretch * Self.maxStretch.width,
                           height: dy / distance * stretch * Self.maxStretch.height)
         if distance < Self.releaseDistance {
@@ -206,12 +249,12 @@ final class NotchController: ObservableObject {
     }
 
     /// Je näher der Zeiger, desto stärker, aber nie über ihn hinaus.
-    private static func attraction(toward mouse: NSPoint, from rect: NSRect) -> CGSize {
-        let (dx, dy, distance) = offset(of: mouse, from: rect)
-        guard distance > 0, distance < attractDistance else { return .zero }
-        let closeness = 1 - distance / attractDistance
-        return CGSize(width: dx / distance * min(maxAttraction.width * closeness, distance),
-                      height: dy / distance * min(maxAttraction.height * closeness, distance))
+    private func attraction(toward mouse: NSPoint, from rect: NSRect) -> CGSize {
+        let (dx, dy, distance) = Self.offset(of: mouse, from: rect)
+        guard distance > 0, distance < Self.attractDistance else { return .zero }
+        let closeness = (1 - distance / Self.attractDistance) * pointerStrength / 100
+        return CGSize(width: dx / distance * min(Self.maxAttraction.width * closeness, distance),
+                      height: dy / distance * min(Self.maxAttraction.height * closeness, distance))
     }
 
     private func cancelRelease() {
@@ -226,7 +269,7 @@ final class NotchController: ObservableObject {
             self.releaseWork = nil
             self.isHoldingNotch = false
             // Bleibt der Zeiger ganz nah stehen, zieht er die Notch weiter leicht an.
-            self.setPull(Self.attraction(toward: self.lastMouse, from: rect),
+            self.setPull(self.attraction(toward: self.lastMouse, from: rect),
                          animation: .spring(duration: 0.45, bounce: 0.3))
         }
         releaseWork = work
@@ -255,6 +298,12 @@ final class NotchController: ObservableObject {
         let height = screen.safeAreaInsets.top
         return NSRect(x: left.maxX, y: screen.frame.maxY - height,
                       width: right.minX - left.maxX, height: height)
+    }
+
+    /// Blendet sich die Menüleiste automatisch aus, zählt sie nicht zum belegten Bereich.
+    /// Dann gilt die Höhe der Aussparung, damit die Pille verdeckt bleibt.
+    private static func menuBarHeight(on screen: NSScreen) -> CGFloat {
+        max(screen.frame.maxY - screen.visibleFrame.maxY, screen.safeAreaInsets.top)
     }
 
     /// Mittig über der Aussparung, oben bündig. Der Rand lässt Platz für die

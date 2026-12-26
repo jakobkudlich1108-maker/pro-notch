@@ -11,16 +11,45 @@ struct ProNotchApp: App {
         .windowResizability(.contentSize)
 
         Settings {
-            SettingsView()
+            SettingsView(controller: delegate.controller)
         }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let controller = NotchController()
+    private lazy var menuBarItem = MenuBarItem(controller: controller)
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        SystemPresence.shared.applyActivationPolicy()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
+        SystemPresence.shared.onMenuBarIconChange = { [weak self] in self?.menuBarItem.isShown = $0 }
+        menuBarItem.isShown = SystemPresence.shared.showsMenuBarIcon
+        // Beim Anmelden soll nur die Notch erscheinen, nicht das Fenster.
+        if Self.wasLaunchedAtLogin {
+            DispatchQueue.main.async { Self.mainWindow?.close() }
+        }
+    }
+
+    private static var wasLaunchedAtLogin: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else { return false }
+        return event.eventID == kAEOpenApplication
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+
+    static var mainWindow: NSWindow? {
+        NSApp.windows.first { $0.identifier?.rawValue == "main" }
+    }
+
+    // Die Notch zählt für macOS als sichtbares Fenster, deshalb hier selbst öffnen.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard let window = Self.mainWindow else { return true }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        return false
     }
 
     // Fenster schließen lässt die Notch stehen; erst Beenden entfernt sie.
@@ -40,13 +69,22 @@ struct ContentView: View {
                     .font(.title2.weight(.semibold))
                     .fixedSize()
                 Spacer()
-                DurationField(duration: $controller.duration)
+                AnimationButton(controller: controller)
             }
             .disabled(!controller.hasCutout)
             if let cutout = controller.cutoutSize {
-                SizeSlider(title: strings.height, base: cutout.height,
-                           extra: $controller.extraHeight, range: NotchController.extraHeightRange)
-                    .disabled(!controller.isOn)
+                VStack(alignment: .leading, spacing: 6) {
+                    SizeSlider(title: strings.height, base: cutout.height,
+                               extra: controller.matchesMenuBar ? .constant(controller.menuBarExtraHeight)
+                                                                : $controller.extraHeight,
+                               range: NotchController.extraHeightRange)
+                        .disabled(controller.matchesMenuBar)
+                    Toggle(strings.matchMenuBar, isOn: $controller.matchesMenuBar)
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .font(.callout)
+                }
+                .disabled(!controller.isOn)
                 SizeSlider(title: strings.width, base: cutout.width,
                            extra: $controller.extraWidth, range: NotchController.extraWidthRange)
                     .disabled(!controller.isOn)
@@ -113,6 +151,7 @@ struct DurationField: View {
         HStack(spacing: 4) {
             Text(localization.strings.animationDuration)
                 .fixedSize()
+            Spacer()
             TextField(localization.strings.animationDuration, text: $draft.text)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
@@ -128,6 +167,7 @@ struct DurationField: View {
             if let value = Self.parse(draft.text), NotchController.durationRange.contains(value) { duration = value }
         }
         .onChange(of: localization.language) { draft.text = Self.format(duration, localization.language) }
+        .onChange(of: duration) { if Self.parse(draft.text) != duration { draft.text = Self.format(duration, localization.language) } }
         .onChange(of: isFocused) { if !isFocused { commit() } }
     }
 
@@ -187,6 +227,64 @@ struct IslandHelp: View {
                     .buttonStyle(.borderedProminent)
             }
         }
+    }
+}
+
+/// Öffnet das Menü mit allem, was sich an der Notch bewegt.
+struct AnimationButton: View {
+    private final class MenuState: ObservableObject {
+        @Published var isOpen = false
+    }
+
+    @ObservedObject var controller: NotchController
+    @StateObject private var menu = MenuState()
+    @ObservedObject private var localization = Localization.shared
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(localization.strings.animations)
+            Button {
+                menu.isOpen.toggle()
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .neutralTint()
+            .help(localization.strings.animations)
+            .accessibilityLabel(localization.strings.animations)
+            .popover(isPresented: $menu.isOpen, arrowEdge: .trailing) {
+                AnimationMenu(controller: controller)
+            }
+        }
+    }
+}
+
+struct AnimationMenu: View {
+    @ObservedObject var controller: NotchController
+    @ObservedObject private var localization = Localization.shared
+
+    var body: some View {
+        let strings = localization.strings
+        VStack(alignment: .leading, spacing: 16) {
+            Text(strings.animations)
+                .font(.headline)
+            DurationField(duration: $controller.duration)
+            Divider()
+            HStack {
+                Text(strings.pointerAnimation)
+                Spacer()
+                Toggle(strings.pointerAnimation, isOn: $controller.reactsToPointer)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+            }
+            SizeSlider(title: strings.strength, base: 0,
+                       extra: $controller.pointerStrength, range: NotchController.pointerStrengthRange,
+                       valueText: "\(Int(controller.pointerStrength)) %")
+                .disabled(!controller.reactsToPointer)
+        }
+        .padding(20)
+        .frame(width: 280)
+        .accentTheme()
     }
 }
 
@@ -252,11 +350,12 @@ struct CornerMenu: View {
 }
 
 enum SettingsTab: CaseIterable, Identifiable {
-    case languages, personalization
+    case general, languages, personalization
 
     var id: Self { self }
     var icon: String {
         switch self {
+        case .general: "switch.2"
         case .languages: "globe"
         case .personalization: "paintpalette"
         }
@@ -264,6 +363,7 @@ enum SettingsTab: CaseIterable, Identifiable {
 
     func title(in strings: Strings) -> String {
         switch self {
+        case .general: strings.generalTab
         case .languages: strings.languagesTab
         case .personalization: strings.personalizationTab
         }
@@ -272,14 +372,31 @@ enum SettingsTab: CaseIterable, Identifiable {
 
 struct SettingsView: View {
     final class Model: ObservableObject {
-        @Published var tab = SettingsTab.languages
-        @Published var isHoveringTabs = false
+        @Published var tab = SettingsTab.general
+        @Published private(set) var isHoveringTabs = false
+        private var leaveWork: DispatchWorkItem?
+
+        /// Ändert sich beim Tabwechsel die Fensterhöhe, meldet macOS den Zeiger kurz als weg.
+        /// Darum erst nach einem Moment reagieren, sonst zucken die Icons.
+        func setHovering(_ isHovering: Bool) {
+            leaveWork?.cancel()
+            leaveWork = nil
+            guard !isHovering else {
+                if !isHoveringTabs { isHoveringTabs = true }
+                return
+            }
+            let work = DispatchWorkItem { [weak self] in self?.isHoveringTabs = false }
+            leaveWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: work)
+        }
     }
 
+    @ObservedObject var controller: NotchController
     @ObservedObject private var localization = Localization.shared
     @StateObject private var model: Model
 
-    init(model: @autoclosure @escaping () -> Model = Model()) {
+    init(controller: NotchController, model: @autoclosure @escaping () -> Model = Model()) {
+        self.controller = controller
         _model = StateObject(wrappedValue: model())
     }
 
@@ -288,6 +405,7 @@ struct SettingsView: View {
             tabBar
                 .padding(.top, 12)
             switch model.tab {
+            case .general: GeneralSettings(controller: controller)
             case .languages: LanguageSettings()
             case .personalization: PersonalizationSettings()
             }
@@ -323,8 +441,10 @@ struct SettingsView: View {
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .onHover { model.isHoveringTabs = $0 }
+        .onHover { model.setHovering($0) }
         .animation(.easeOut(duration: 0.15), value: model.isHoveringTabs)
+        // Je nach Tab ist das Fenster anders hoch. Ohne das hier fliegen die Tabs beim Wechsel an ihren Platz.
+        .geometryGroup()
     }
 }
 

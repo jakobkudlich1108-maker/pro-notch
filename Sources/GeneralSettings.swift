@@ -1,0 +1,195 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+/// Wie sich die App im System zeigt: Dock oder Menüleiste, Start beim Anmelden.
+final class SystemPresence: ObservableObject {
+    static let shared = SystemPresence()
+    private static let menuBarKey = "showsMenuBarIcon"
+
+    /// An: Symbol in der Menüleiste, dafür keines im Dock.
+    @Published var showsMenuBarIcon = UserDefaults.standard.bool(forKey: SystemPresence.menuBarKey) {
+        didSet {
+            guard showsMenuBarIcon != oldValue else { return }
+            UserDefaults.standard.set(showsMenuBarIcon, forKey: Self.menuBarKey)
+            applyActivationPolicy()
+            onMenuBarIconChange?(showsMenuBarIcon)
+            // Der Wechsel nimmt der App den Fokus; das offene Fenster soll vorne bleiben.
+            DispatchQueue.main.async { NSApp.activate() }
+        }
+    }
+
+    var onMenuBarIconChange: ((Bool) -> Void)?
+
+    /// Gespeichert ist das bei macOS, nicht in der App.
+    @Published private(set) var loginStatus = SMAppService.mainApp.status
+    @Published private(set) var loginFailed = false
+
+    var opensAtLogin: Bool {
+        get { loginStatus == .enabled || loginStatus == .requiresApproval }
+        set {
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+                loginFailed = false
+            } catch {
+                loginFailed = true
+            }
+            refreshLoginStatus()
+            if loginStatus == .requiresApproval || loginStatus == .enabled && newValue { loginFailed = false }
+        }
+    }
+
+    func refreshLoginStatus() {
+        let status = SMAppService.mainApp.status
+        if loginStatus != status { loginStatus = status }
+    }
+
+    func applyActivationPolicy() {
+        NSApp.setActivationPolicy(showsMenuBarIcon ? .accessory : .regular)
+    }
+}
+
+/// Bildschirm mit Notch als Vorlage, damit macOS sie passend einfärbt.
+enum MenuBarIcon {
+    static let image: NSImage = {
+        let image = NSImage(size: NSSize(width: 18, height: 14), flipped: true) { _ in
+            NSColor.black.set()
+            let screen = NSBezierPath(roundedRect: NSRect(x: 1, y: 1, width: 16, height: 12), xRadius: 2.5, yRadius: 2.5)
+            screen.lineWidth = 1.5
+            screen.stroke()
+            NSBezierPath(roundedRect: NSRect(x: 5.5, y: 0.5, width: 7, height: 4.5), xRadius: 1.5, yRadius: 1.5).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
+}
+
+/// Symbol mit Menü in der Menüleiste. Bewusst AppKit: SwiftUIs `MenuBarExtra` mit `isInserted`
+/// ließ die App unter macOS 27.3 beim Start abstürzen (Endlosschleife).
+final class MenuBarItem: NSObject, NSMenuDelegate {
+    private let controller: NotchController
+    private var item: NSStatusItem?
+
+    init(controller: NotchController) { self.controller = controller }
+
+    var isShown: Bool {
+        get { item != nil }
+        set {
+            guard newValue != isShown else { return }
+            if newValue {
+                let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+                item.button?.image = MenuBarIcon.image
+                item.button?.setAccessibilityLabel("Pro Notch")
+                let menu = NSMenu()
+                menu.autoenablesItems = false
+                menu.delegate = self
+                item.menu = menu
+                self.item = item
+            } else if let item {
+                NSStatusBar.system.removeStatusItem(item)
+                self.item = nil
+            }
+        }
+    }
+
+    // Bei jedem Öffnen neu, damit Häkchen und Sprache stimmen.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let strings = Localization.shared.strings
+        menu.removeAllItems()
+        let toggle = add("Notch", #selector(toggleNotch), to: menu)
+        toggle.state = controller.isOn ? .on : .off
+        toggle.isEnabled = controller.hasCutout
+        menu.addItem(.separator())
+        _ = add(strings.openApp, #selector(openWindow), to: menu)
+        _ = add("\(strings.settings) …", #selector(openSettings), to: menu)
+        menu.addItem(.separator())
+        _ = add(strings.quit, #selector(quit), to: menu)
+    }
+
+    private func add(_ title: String, _ action: Selector, to menu: NSMenu) -> NSMenuItem {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
+    }
+
+    @objc private func toggleNotch() { controller.isOn.toggle() }
+
+    @objc private func openWindow() {
+        AppDelegate.mainWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
+    /// Die Einstellungen von SwiftUI lassen sich von außen nur über ihren Menüpunkt (⌘,) öffnen.
+    @objc private func openSettings() {
+        NSApp.activate()
+        guard let menu = NSApp.mainMenu?.items.first?.submenu,
+              let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
+        menu.performActionForItem(at: index)
+    }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+}
+
+struct GeneralSettings: View {
+    final class Model: ObservableObject {
+        @Published var isConfirmingReset = false
+    }
+
+    @ObservedObject var controller: NotchController
+    @ObservedObject private var presence = SystemPresence.shared
+    @ObservedObject private var localization = Localization.shared
+    @StateObject private var model = Model()
+
+    var body: some View {
+        let strings = localization.strings
+        VStack(alignment: .leading, spacing: 14) {
+            row(strings.openAtLogin, $presence.opensAtLogin)
+            if presence.loginStatus == .requiresApproval || presence.loginFailed {
+                VStack(alignment: .leading, spacing: 8) {
+                    hint(presence.loginFailed ? strings.loginFailed : strings.loginNeedsApproval)
+                    Button(strings.openSettings) { SMAppService.openSystemSettingsLoginItems() }
+                        .neutralTint()
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                row(strings.menuBarIcon, $presence.showsMenuBarIcon)
+                hint(strings.menuBarIconHint)
+            }
+            Divider()
+            Button(strings.reset) { model.isConfirmingReset = true }
+                .neutralTint()
+                .confirmationDialog(strings.resetQuestion, isPresented: $model.isConfirmingReset) {
+                    Button(strings.reset, role: .destructive) { controller.resetToDefaults() }
+                    Button(strings.cancel, role: .cancel) {}
+                } message: {
+                    Text(strings.resetDetails)
+                }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding([.horizontal, .bottom], 24)
+        .padding(.top, 16)
+        .onAppear { presence.refreshLoginStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            presence.refreshLoginStatus()
+        }
+    }
+
+    private func row(_ title: String, _ isOn: Binding<Bool>) -> some View {
+        HStack {
+            Text(title)
+            Spacer()
+            Toggle(title, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+        }
+    }
+
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
