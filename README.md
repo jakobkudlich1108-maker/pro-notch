@@ -6,7 +6,7 @@ Turns the Dynamic Island on your Mac back into a classic notch.
 
 - Switch the notch on and off.
 - Adjust height, width and rounding, or set each corner individually
-- Match the height of the menu bar automatically (beta)
+- Match the menu bar automatically: same height, and never wider than the free space between menus and icons (beta)
 - Open at login, and choose between a Dock icon and a menu bar icon
 - Accent colors, and six languages: English, German, French, Italian, Spanish, Russian
 
@@ -25,6 +25,7 @@ Turns the Dynamic Island on your Mac back into a classic notch.
 
 - Music and other Live Activities are drawn by macOS and can still show up around the notch. The app explains how to turn them off.
 - Hiding the pointer under the notch uses an unofficial macOS interface. A macOS update could stop that effect from working.
+- The automatic width needs the **Accessibility** permission. The app only uses it to read the positions of menus and icons. Everything else works without it. After an update you may have to grant it again.
 - The app does not connect to the internet and does not collect any data.
 
 ## Build it yourself

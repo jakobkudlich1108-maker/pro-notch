@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2
+
+### New
+- **Match the menu bar (beta):** one switch now adjusts both height and width. The notch gets narrower on its own when menus or icons need the space, up to the maximum width you choose. This needs the Accessibility permission
+- On the first start, Pro Notch asks whether it should open at login
+
+### Changed
+- New installs show the menu bar icon instead of the Dock icon. If you update, your current choice is kept
+- The default animation duration is now 0.2 seconds
+
 ## 1.1
 
 ### New
