@@ -141,8 +141,9 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         let toggle = add("Notch", #selector(toggleNotch), to: menu)
         toggle.state = controller.isOn ? .on : .off
         toggle.isEnabled = controller.hasCutout
+        show(.toggleNotch, on: toggle)
         menu.addItem(.separator())
-        _ = add(strings.openApp, #selector(openWindow), to: menu)
+        show(.openApp, on: add(strings.openApp, #selector(openWindow), to: menu))
         _ = add("\(strings.settings) …", #selector(openSettings), to: menu)
         menu.addItem(.separator())
         _ = add(strings.quit, #selector(quit), to: menu)
@@ -154,12 +155,15 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         return item
     }
 
+    private func show(_ action: ShortcutAction, on item: NSMenuItem) {
+        guard let shortcut = ShortcutCenter.shared.shortcuts[action], shortcut.key.count == 1 else { return }
+        item.keyEquivalent = shortcut.key == "␣" ? " " : shortcut.key.lowercased()
+        item.keyEquivalentModifierMask = shortcut.modifiers
+    }
+
     @objc private func toggleNotch() { controller.isOn.toggle() }
 
-    @objc private func openWindow() {
-        AppDelegate.mainWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
-    }
+    @objc private func openWindow() { AppDelegate.showMainWindow() }
 
     /// Die Einstellungen von SwiftUI lassen sich von außen nur über ihren Menüpunkt (⌘,) öffnen.
     @objc private func openSettings() {
@@ -176,6 +180,9 @@ struct GeneralSettings: View {
     final class Model: ObservableObject {
         @Published var isConfirmingReset = false
     }
+
+    /// Seite „Menüleiste“ der Systemeinstellungen, dort stehen die Live-Aktivitäten.
+    static let islandSettingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
 
     @ObservedObject var controller: NotchController
     @ObservedObject private var presence = SystemPresence.shared
@@ -196,6 +203,15 @@ struct GeneralSettings: View {
             VStack(alignment: .leading, spacing: 4) {
                 row(strings.menuBarIcon, $presence.showsMenuBarIcon)
                 hint(strings.menuBarIconHint)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(strings.islandMusic)
+                    hint(strings.islandMusicHint)
+                }
+                Button(strings.openSettings) { NSWorkspace.shared.open(Self.islandSettingsURL) }
+                    .neutralTint()
             }
             Divider()
             Button(strings.reset) { model.isConfirmingReset = true }

@@ -26,6 +26,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller.start()
+        ShortcutCenter.shared.onPress = { [weak self] action in
+            switch action {
+            case .toggleNotch:
+                guard let controller = self?.controller, controller.hasCutout else { return }
+                controller.isOn.toggle()
+            case .openApp: Self.showMainWindow()
+            }
+        }
+        ShortcutCenter.shared.start()
         SystemPresence.shared.onMenuBarIconChange = { [weak self] in self?.menuBarItem.isShown = $0 }
         menuBarItem.isShown = SystemPresence.shared.showsMenuBarIcon
         // Beim Anmelden soll nur die Notch erscheinen, nicht das Fenster.
@@ -57,11 +66,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windows.first { $0.identifier?.rawValue == "main" }
     }
 
+    static func showMainWindow() {
+        mainWindow?.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+    }
+
     // Die Notch zählt für macOS als sichtbares Fenster, deshalb hier selbst öffnen.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        guard let window = Self.mainWindow else { return true }
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        guard Self.mainWindow != nil else { return true }
+        Self.showMainWindow()
         return false
     }
 
@@ -91,9 +104,8 @@ struct ContentView: View {
                 CornerRow(controller: controller)
                     .disabled(!controller.isOn)
                 Divider()
-                ZStack(alignment: .topTrailing) {
-                    IslandHelp()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack {
+                    Spacer()
                     SettingsLink { Image(systemName: "gearshape") }
                         .neutralTint()
                         .help(strings.settings)
@@ -228,48 +240,6 @@ struct DurationField: View {
     }
 }
 
-/// Erklärt, wie man die Anzeigen der Island in macOS abschaltet, und öffnet die Seite.
-struct IslandHelp: View {
-    final class Model: ObservableObject {
-        @Published var isExpanded = false
-    }
-
-    // Seite „Menüleiste“ der Systemeinstellungen
-    static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
-
-    @StateObject private var model: Model
-    @ObservedObject private var localization = Localization.shared
-
-    init(model: @autoclosure @escaping () -> Model = Model()) {
-        _model = StateObject(wrappedValue: model())
-    }
-
-    var body: some View {
-        let strings = localization.strings
-        VStack(alignment: .leading, spacing: 12) {
-            Button {
-                model.isExpanded.toggle()
-            } label: {
-                Label(strings.helpTitle, systemImage: "questionmark.circle")
-            }
-            .neutralTint()
-            if model.isExpanded {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(strings.helpIntro)
-                    Text(strings.helpStep1)
-                    Text(strings.helpStep2)
-                    Text(strings.helpStep3)
-                }
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                Button(strings.openSettings) { NSWorkspace.shared.open(Self.settingsURL) }
-                    .buttonStyle(.borderedProminent)
-            }
-        }
-    }
-}
-
 /// Öffnet das Menü mit allem, was sich an der Notch bewegt.
 struct AnimationButton: View {
     private final class MenuState: ObservableObject {
@@ -390,12 +360,13 @@ struct CornerMenu: View {
 }
 
 enum SettingsTab: CaseIterable, Identifiable {
-    case general, languages, personalization
+    case general, shortcuts, languages, personalization
 
     var id: Self { self }
     var icon: String {
         switch self {
         case .general: "switch.2"
+        case .shortcuts: "keyboard"
         case .languages: "globe"
         case .personalization: "paintpalette"
         }
@@ -404,6 +375,7 @@ enum SettingsTab: CaseIterable, Identifiable {
     func title(in strings: Strings) -> String {
         switch self {
         case .general: strings.generalTab
+        case .shortcuts: strings.shortcutsTab
         case .languages: strings.languagesTab
         case .personalization: strings.personalizationTab
         }
@@ -446,6 +418,7 @@ struct SettingsView: View {
                 .padding(.top, 12)
             switch model.tab {
             case .general: GeneralSettings(controller: controller)
+            case .shortcuts: ShortcutSettings()
             case .languages: LanguageSettings()
             case .personalization: PersonalizationSettings()
             }
