@@ -1,0 +1,3 @@
+- **Búsqueda de actualizaciones:** Pro Notch te avisa cuando hay una versión nueva, si lo permites.
+- **Novedades:** Después de actualizar, esta ventana muestra qué ha cambiado.
+- **Ayuda con el permiso:** Una pequeña ventana te guía paso a paso por Accesibilidad.

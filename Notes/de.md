@@ -1,0 +1,3 @@
+- **Update-Erkennung:** Pro Notch sagt dir Bescheid, wenn es eine neue Version gibt, sofern du das erlaubst.
+- **Was ist neu:** Nach einem Update zeigt dieses Fenster, was sich geändert hat.
+- **Hilfe bei der Freigabe:** Ein kleines Fenster führt dich Schritt für Schritt durch die Bedienungshilfen.

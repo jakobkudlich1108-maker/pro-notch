@@ -1,0 +1,3 @@
+- **Update check:** Pro Notch tells you when there is a new version, if you allow it.
+- **What’s new:** After an update, this window shows what has changed.
+- **Help with the permission:** A small window leads you through Accessibility step by step.
