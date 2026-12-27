@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         ShortcutCenter.shared.start()
+        UpdateCheck.shared.onFound = WhatsNew.shared.announce
+        UpdateCheck.shared.start()
         SystemPresence.shared.onMenuBarIconChange = { [weak self] in self?.menuBarItem.isShown = $0 }
         menuBarItem.isShown = SystemPresence.shared.showsMenuBarIcon
         // Beim Anmelden soll nur die Notch erscheinen, nicht das Fenster.
@@ -49,7 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func askAboutLogin(attempts: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             if let window = Self.mainWindow, window.isVisible {
-                SystemPresence.shared.askToOpenAtLoginIfNeeded(on: window)
+                SystemPresence.shared.askToOpenAtLoginIfNeeded(on: window) {
+                    UpdateCheck.shared.askIfNeeded(on: window) {
+                        WhatsNew.shared.showAfterUpdateIfNeeded()
+                    }
+                }
             } else if attempts > 1 {
                 self?.askAboutLogin(attempts: attempts - 1)
             }
@@ -105,6 +111,7 @@ struct ContentView: View {
                     .disabled(!controller.isOn)
                 Divider()
                 HStack {
+                    UpdateBadge()
                     Spacer()
                     SettingsLink { Image(systemName: "gearshape") }
                         .neutralTint()

@@ -49,10 +49,13 @@ final class MenuBarSpace: ObservableObject {
         }
     }
 
-    /// Zeigt die Nachfrage von macOS und öffnet die passende Seite der Systemeinstellungen.
+    /// Führt mit einem kleinen Fenster durch die Freigabe.
     func requestAccess() {
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as NSDictionary)
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        AccessGuide.shared.show { [weak self] in
+            guard let self else { return }
+            self.isTrusted = AXIsProcessTrusted()
+            if self.isRunning { self.measure() }
+        }
     }
 
     private func measure() {

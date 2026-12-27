@@ -21,22 +21,28 @@ final class SystemPresence: ObservableObject {
     }
 
     var onMenuBarIconChange: ((Bool) -> Void)?
+    /// Vor diesem Start gab es schon Einstellungen.
+    let wasUsedBefore: Bool
 
     private init() {
         let defaults = UserDefaults.standard
         // Wer schon eine ältere Version benutzt hat, behält sein Dock-Symbol und wird nicht gefragt.
         let isUpdate = ["notchEnabled", "extraWidth", "NSWindow Frame main"].contains { defaults.object(forKey: $0) != nil }
+        wasUsedBefore = isUpdate
         if defaults.object(forKey: Self.askedLoginKey) == nil { defaults.set(isUpdate, forKey: Self.askedLoginKey) }
         if defaults.object(forKey: Self.menuBarKey) == nil { defaults.set(!isUpdate, forKey: Self.menuBarKey) }
         showsMenuBarIcon = defaults.bool(forKey: Self.menuBarKey)
     }
 
-    /// Fragt beim ersten Start einmal, ob sich die App beim Anmelden öffnen soll.
-    func askToOpenAtLoginIfNeeded(on window: NSWindow?) {
-        // Direkt aus dem DMG geöffnet, würde der Eintrag ins Leere zeigen. Dann erst nach dem Installieren fragen.
+    /// Direkt aus dem DMG geöffnet ist die App noch nicht installiert. Fragen kommen erst danach.
+    static var isInstalled: Bool {
         let path = Bundle.main.bundlePath
-        guard let window, !UserDefaults.standard.bool(forKey: Self.askedLoginKey),
-              !path.hasPrefix("/Volumes/"), !path.contains("/AppTranslocation/") else { return }
+        return !path.hasPrefix("/Volumes/") && !path.contains("/AppTranslocation/")
+    }
+
+    /// Fragt beim ersten Start einmal, ob sich die App beim Anmelden öffnen soll. `next` folgt in jedem Fall.
+    func askToOpenAtLoginIfNeeded(on window: NSWindow?, next: @escaping () -> Void) {
+        guard let window, !UserDefaults.standard.bool(forKey: Self.askedLoginKey), Self.isInstalled else { return next() }
         let strings = Localization.shared.strings
         let alert = NSAlert()
         alert.messageText = strings.askLoginTitle
@@ -46,17 +52,18 @@ final class SystemPresence: ObservableObject {
         NSApp.activate()
         alert.beginSheetModal(for: window) { [self] answer in
             UserDefaults.standard.set(true, forKey: Self.askedLoginKey)
-            guard answer == .alertFirstButtonReturn else { return }
+            // Das nächste Fenster immer erst, wenn dieses ganz verschwunden ist.
+            guard answer == .alertFirstButtonReturn else { return DispatchQueue.main.async(execute: next) }
             opensAtLogin = true
-            guard loginFailed || loginStatus == .requiresApproval else { return }
+            guard loginFailed || loginStatus == .requiresApproval else { return DispatchQueue.main.async(execute: next) }
             let problem = NSAlert()
             problem.messageText = loginFailed ? strings.loginFailed : strings.loginNeedsApproval
             problem.addButton(withTitle: strings.openSettings)
             problem.addButton(withTitle: strings.cancel)
-            // Erst wenn die erste Frage ganz verschwunden ist.
             DispatchQueue.main.async {
                 problem.beginSheetModal(for: window) {
                     if $0 == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
+                    DispatchQueue.main.async(execute: next)
                 }
             }
         }
@@ -145,6 +152,10 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
         show(.openApp, on: add(strings.openApp, #selector(openWindow), to: menu))
         _ = add("\(strings.settings) …", #selector(openSettings), to: menu)
+        if let version = UpdateCheck.shared.newVersion {
+            menu.addItem(.separator())
+            _ = add("\(String(format: strings.updateAvailable, version)) …", #selector(openDownload), to: menu)
+        }
         menu.addItem(.separator())
         _ = add(strings.quit, #selector(quit), to: menu)
     }
@@ -172,6 +183,8 @@ final class MenuBarItem: NSObject, NSMenuDelegate {
               let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
         menu.performActionForItem(at: index)
     }
+
+    @objc private func openDownload() { UpdateCheck.shared.newVersion.map(WhatsNew.shared.showUpdate) }
 
     @objc private func quit() { NSApp.terminate(nil) }
 }
@@ -213,6 +226,8 @@ struct GeneralSettings: View {
                 Button(strings.openSettings) { NSWorkspace.shared.open(Self.islandSettingsURL) }
                     .neutralTint()
             }
+            Divider()
+            UpdateSettings()
             Divider()
             Button(strings.reset) { model.isConfirmingReset = true }
                 .neutralTint()
