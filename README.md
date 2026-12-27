@@ -27,7 +27,7 @@ Turns the Dynamic Island on your Mac back into a classic notch.
 - Music and other Live Activities are drawn by macOS and can still show up around the notch. The app explains how to turn them off.
 - Hiding the pointer under the notch uses an unofficial macOS interface. A macOS update could stop that effect from working.
 - The automatic width needs the **Accessibility** permission. The app only uses it to read the positions of menus and icons. Everything else works without it. If you update from 1.2 or older, you have to grant it once more.
-- The app does not connect to the internet and does not collect any data.
+- The app does not collect any data. It only goes online to look for a new version on GitHub, and only if you allow it or click "Check now".
 
 ## Build it yourself
 

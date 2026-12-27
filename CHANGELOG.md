@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4
+
+### New
+- **Update check:** Pro Notch can look for a new version on GitHub once a day and tells you when there is one. It asks first, never installs anything by itself, and you can change it in Settings → General
+- **What's new:** a window shows the changes once after an update, and when a new version is available
+- **Permission guide:** a small window leads you through the Accessibility permission step by step and shows when it worked
+
 ## 1.3
 
 ### New

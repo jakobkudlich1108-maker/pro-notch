@@ -26,7 +26,7 @@ if [[ -d "$ARCHIVE" ]]; then
   cp "dist/Pro-Notch-$VERSION.dmg" "$DIR/"
   rm -rf "$DIR/Code"
   mkdir "$DIR/Code"
-  cp -R Icon Sources Info.plist README.md CHANGELOG.md build.sh release.sh "$DIR/Code/"
+  cp -R Icon Notes Sources Info.plist README.md CHANGELOG.md build.sh release.sh "$DIR/Code/"
   # Den Text für GitHub nur beim ersten Mal anlegen, damit eigene Änderungen bleiben.
   if [[ ! -e "$DIR/Release-Text.md" ]]; then
     { awk -v v="## $VERSION" '$0 == v {on=1; next} /^## / {on=0} on' CHANGELOG.md | sed 's/^### /## /' | sed '/./,$!d'

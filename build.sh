@@ -6,6 +6,8 @@ cd "$(dirname "$0")"
 APP="Pro Notch.app"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Icon/AppIcon.icns "$APP/Contents/Resources/"
+rm -rf "$APP/Contents/Resources/Notes"
+cp -R Notes "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/"
 swiftc -O -parse-as-library -target arm64-apple-macosx14.0 Sources/*.swift -o "$APP/Contents/MacOS/Pro Notch"
 # Feste Signatur, damit macOS Updates als dieselbe App erkennt und Freigaben behält.
